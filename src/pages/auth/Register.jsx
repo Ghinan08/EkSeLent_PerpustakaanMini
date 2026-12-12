@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Eye, EyeOff, UserPlus, AlertCircle } from 'lucide-react';
 
-export default function Register({ users = [], onRegister }) {
+export default function Register({ onRegister }) {
   const [formData, setFormData] = useState({
     nama: '',
     email: '',
@@ -14,6 +14,7 @@ export default function Register({ users = [], onRegister }) {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   function handleChange(e) {
@@ -24,21 +25,12 @@ export default function Register({ users = [], onRegister }) {
     }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
     if (!formData.nama.trim()) {
       setError('Nama lengkap wajib diisi.');
-      return;
-    }
-
-    const emailSudahTerdaftar = users.some(
-      (u) => u.email.toLowerCase() === formData.email.trim().toLowerCase()
-    );
-
-    if (emailSudahTerdaftar) {
-      setError('Email sudah terdaftar. Silakan gunakan email lain atau masuk ke akun Anda.');
       return;
     }
 
@@ -57,28 +49,19 @@ export default function Register({ users = [], onRegister }) {
       return;
     }
 
-    const initials = formData.nama
-      .split(' ')
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join('')
-      .toUpperCase() || 'UB';
-
-    const newUser = {
-      id: 'U' + Date.now().toString().slice(-4),
-      nama: formData.nama.trim(),
-      email: formData.email.trim(),
-      password: formData.password,
-      role: 'user',
-      genres: [],
-      avatarInitials: initials
-    };
-
-    if (onRegister) {
-      onRegister(newUser);
+    setLoading(true);
+    try {
+      await onRegister({
+        nama: formData.nama.trim(),
+        email: formData.email.trim(),
+        password: formData.password
+      });
+      navigate('/onboarding');
+    } catch (err) {
+      setError(err.message || 'Registrasi gagal. Silakan coba lagi.');
+    } finally {
+      setLoading(false);
     }
-
-    navigate('/onboarding');
   }
 
   return (
@@ -204,10 +187,11 @@ export default function Register({ users = [], onRegister }) {
             <div className="pt-2">
               <button
                 type="submit"
-                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-[#0F5B46] hover:bg-[#0b4736] transition-colors shadow-sm cursor-pointer"
+                disabled={loading}
+                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-[#0F5B46] hover:bg-[#0b4736] disabled:opacity-60 transition-colors shadow-sm cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
-                <span>Daftar Anggota Baru</span>
+                <span>{loading ? 'Mendaftarkan...' : 'Daftar Anggota Baru'}</span>
               </button>
             </div>
           </form>

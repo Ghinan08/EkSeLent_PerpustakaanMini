@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Calendar, Clock, MapPin, Users, Edit3, Trash2 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import Pagination from '../../components/ui/Pagination';
 import dummyData from '../../data/dummyData.json';
 
 const { eventCategories } = dummyData;
@@ -11,6 +12,8 @@ export default function KelolaEvent({ events = [], users = [], onSaveEvent, onDe
   const [participantsModal, setParticipantsModal] = useState({ open: false, event: null });
   const [eventToEdit, setEventToEdit] = useState(null);
   const [eventToDelete, setEventToDelete] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 6;
 
   const initialFormState = {
     judul: '',
@@ -92,6 +95,8 @@ export default function KelolaEvent({ events = [], users = [], onSaveEvent, onDe
   }
 
   const upcomingEvents = events.filter((e) => e.status !== 'Selesai');
+  const totalPages = Math.max(1, Math.ceil(upcomingEvents.length / ITEMS_PER_PAGE));
+  const paginatedUpcoming = upcomingEvents.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
   const doneEvents = events.filter((e) => e.status === 'Selesai');
 
   return (
@@ -125,7 +130,7 @@ export default function KelolaEvent({ events = [], users = [], onSaveEvent, onDe
             Akan Datang ({upcomingEvents.length})
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {upcomingEvents.map((ev) => (
+            {paginatedUpcoming.map((ev) => (
               <EventCard
                 key={ev.id}
                 ev={ev}
@@ -138,6 +143,7 @@ export default function KelolaEvent({ events = [], users = [], onSaveEvent, onDe
               />
             ))}
           </div>
+          <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
         </section>
       )}
 

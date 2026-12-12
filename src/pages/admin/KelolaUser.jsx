@@ -1,10 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Shield, User, Eye, Users, CheckCircle2 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import Pagination from '../../components/ui/Pagination';
 
 export default function KelolaUser({ users = [], onChangeRole }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState('Semua');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 6;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterRole]);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [selectedUserDetail, setSelectedUserDetail] = useState(null);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
@@ -29,6 +36,8 @@ export default function KelolaUser({ users = [], onChangeRole }) {
 
     return matchesSearch && matchesRole;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
+  const paginatedUsers = filteredUsers.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   function handleOpenDetail(user) {
     setSelectedUserDetail(user);
@@ -132,7 +141,7 @@ export default function KelolaUser({ users = [], onChangeRole }) {
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredUsers.length > 0 ? (
-                filteredUsers.map((u) => {
+                paginatedUsers.map((u) => {
                   const isAdminRole = u.role === 'admin';
                   const initials = u.avatarInitials || u.avatar || u.nama?.charAt(0) || 'U';
 
@@ -195,6 +204,9 @@ export default function KelolaUser({ users = [], onChangeRole }) {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-4">
+          <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
         </div>
       </div>
 

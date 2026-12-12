@@ -2,39 +2,30 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Eye, EyeOff, LogIn, AlertCircle } from 'lucide-react';
 
-export default function Login({ users = [], onLogin }) {
+export default function Login({ onLogin }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    setLoading(true);
 
-    const matchedUser = users.find(
-      (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-    );
-
-    if (!matchedUser) {
-      setError('Email tidak terdaftar dalam sistem perpustakaan.');
-      return;
-    }
-
-    if (matchedUser.password !== password) {
-      setError('Kata sandi yang Anda masukkan salah.');
-      return;
-    }
-
-    if (onLogin) {
-      onLogin(matchedUser);
-    }
-
-    if (matchedUser.role === 'admin') {
-      navigate('/admin/dashboard');
-    } else {
-      navigate('/');
+    try {
+      const loggedInUser = await onLogin(email.trim(), password);
+      if (loggedInUser?.role === 'admin') {
+        navigate('/admin/dashboard');
+      } else {
+        navigate('/');
+      }
+    } catch (err) {
+      setError(err.message || 'Email atau kata sandi salah.');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -107,10 +98,11 @@ export default function Login({ users = [], onLogin }) {
             <div className="pt-2">
               <button
                 type="submit"
-                className="w-full bg-[#115340] hover:bg-[#0c3d2f] text-white font-medium py-3 px-4 rounded-xl text-sm transition-colors duration-150 shadow-sm active:scale-[0.99] flex items-center justify-center gap-2"
+                disabled={loading}
+                className="w-full bg-[#115340] hover:bg-[#0c3d2f] disabled:opacity-60 text-white font-medium py-3 px-4 rounded-xl text-sm transition-colors duration-150 shadow-sm active:scale-[0.99] flex items-center justify-center gap-2"
               >
                 <LogIn className="w-4 h-4" />
-                <span>Masuk ke Akun</span>
+                <span>{loading ? 'Memproses...' : 'Masuk ke Akun'}</span>
               </button>
             </div>
           </form>

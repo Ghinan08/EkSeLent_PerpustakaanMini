@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, BookOpen, ArrowUpDown } from 'lucide-react';
 import BookCard from '../../components/book/BookCard';
+import Pagination from '../../components/ui/Pagination';
 
 export default function Katalog({
   books = [],
@@ -15,6 +16,12 @@ export default function Katalog({
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('cat') || 'Semua');
   const [selectedStatus, setSelectedStatus] = useState('Semua');
   const [sortBy, setSortBy] = useState('terbaru');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 6;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedCategory, selectedStatus, sortBy]);
 
   useEffect(() => {
     const q = searchParams.get('q');
@@ -73,6 +80,8 @@ export default function Katalog({
     if (sortBy === 'stok') return b.stok_tersedia - a.stok_tersedia;
     return 0;
   });
+  const totalPages = Math.max(1, Math.ceil(sortedBooks.length / ITEMS_PER_PAGE));
+  const paginatedBooks = sortedBooks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
@@ -186,17 +195,20 @@ export default function Katalog({
         </div>
 
         {sortedBooks.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {sortedBooks.map((book) => (
-              <BookCard
-                key={book.id}
-                book={book}
-                isBorrowed={borrowedBookIds.some((bid) => String(bid) === String(book.id))}
-                onBorrow={() => onBorrowBook && onBorrowBook(book)}
-                onViewDetail={(id) => navigate(`/buku/${id}`)}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {paginatedBooks.map((book) => (
+                <BookCard
+                  key={book.id}
+                  book={book}
+                  isBorrowed={borrowedBookIds.some((bid) => String(bid) === String(book.id))}
+                  onBorrow={() => onBorrowBook && onBorrowBook(book)}
+                  onViewDetail={(id) => navigate(`/buku/${id}`)}
+                />
+              ))}
+            </div>
+            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+          </>
         ) : (
           <div className="bg-white rounded-2xl border border-slate-100 p-12 text-center shadow-xs">
             <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">

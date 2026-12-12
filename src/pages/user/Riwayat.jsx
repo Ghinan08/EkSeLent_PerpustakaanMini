@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Star, CheckCircle, AlertTriangle, Send, BookOpen } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import Pagination from '../../components/ui/Pagination';
 
 export default function Riwayat({
   currentUser,
@@ -11,6 +12,12 @@ export default function Riwayat({
 }) {
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 5;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterStatus, searchQuery]);
 
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [selectedBookForReview, setSelectedBookForReview] = useState(null);
@@ -38,6 +45,8 @@ export default function Riwayat({
 
     return matchesSearch && matchesStatus;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredLoans.length / ITEMS_PER_PAGE));
+  const paginatedLoans = filteredLoans.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   function handleOpenReviewModal(book) {
     setSelectedBookForReview(book);
@@ -140,7 +149,7 @@ export default function Riwayat({
             </thead>
             <tbody className="divide-y divide-slate-50 text-sm">
               {filteredLoans.length > 0 ? (
-                filteredLoans.map((loan) => {
+                paginatedLoans.map((loan) => {
                   const book = books.find((b) => b.id === loan.book_id) || {};
                   const existingReview = reviews.find(
                     (r) => r.book_id === loan.book_id && r.user_id === currentUser?.id
@@ -237,6 +246,9 @@ export default function Riwayat({
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-4">
+          <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
         </div>
       </div>
 

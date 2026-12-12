@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search,
   CheckCircle,
@@ -9,6 +9,7 @@ import {
   XCircle
 } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import Pagination from '../../components/ui/Pagination';
 
 export default function KelolaPinjam({
   loans = [],
@@ -21,6 +22,12 @@ export default function KelolaPinjam({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('Semua');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 6;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedStatus]);
 
   const [actionModal, setActionModal] = useState({ open: false, title: '', message: '', icon: 'success' });
 
@@ -42,6 +49,8 @@ export default function KelolaPinjam({
 
     return matchesSearch && matchesStatus;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredLoans.length / ITEMS_PER_PAGE));
+  const paginatedLoans = filteredLoans.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   const statusCounts = {
     semua: loans.length,
@@ -221,7 +230,7 @@ export default function KelolaPinjam({
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {filteredLoans.length > 0 ? (
-                filteredLoans.map((loan) => {
+                paginatedLoans.map((loan) => {
                   const borrower = users.find((u) => u.id === loan.user_id) || {};
                   const book = books.find((b) => b.id === loan.book_id) || {};
 
@@ -361,6 +370,9 @@ export default function KelolaPinjam({
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-4">
+          <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
         </div>
       </div>
 

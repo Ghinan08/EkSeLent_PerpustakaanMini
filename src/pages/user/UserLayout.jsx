@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from '../../components/layout/Navbar';
 import Footer from '../../components/layout/Footer';
+import BookChatWidget from '../../components/ai/BookChatWidget';
 
 export default function UserLayout({
   currentUser,
@@ -19,6 +20,7 @@ export default function UserLayout({
         <Outlet />
       </main>
       <Footer />
+      <BookChatWidget />
     </div>
   );
 }

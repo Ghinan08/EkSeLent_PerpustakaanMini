@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Search, Calendar, Clock, MapPin, Users, BookOpen } from 'lucide-react';
 import BookCard from '../../components/book/BookCard';
+import Pagination from '../../components/ui/Pagination';
 import dummyData from '../../data/dummyData.json';
 
 export default function Beranda({
@@ -14,6 +15,10 @@ export default function Beranda({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
+  const [recPage, setRecPage] = useState(1);
+  const [latestPage, setLatestPage] = useState(1);
+  const [popPage, setPopPage] = useState(1);
+  const BOOKS_PER_PAGE = 4;
   const navigate = useNavigate();
 
   const userActiveLoans = loans.filter(
@@ -31,11 +36,19 @@ export default function Beranda({
   });
   const userGenreNames = userGenreIds.map((gid) => genreIdToName[gid] || gid);
   const hasGenrePrefs = userGenreNames.length > 0;
-  const recommendedBooks = hasGenrePrefs
-    ? books.filter((b) => userGenreNames.includes(b.kategori)).slice(0, 4)
-    : books.slice(0, 4);
-  const latestBooks = [...books].sort((a, b) => b.tahun - a.tahun).slice(0, 4);
-  const popularBooks = [...books].sort((a, b) => b.rating - a.rating).slice(0, 4);
+  const allRecommended = hasGenrePrefs
+    ? books.filter((b) => userGenreNames.includes(b.kategori))
+    : books;
+  const recTotalPages = Math.max(1, Math.ceil(allRecommended.length / BOOKS_PER_PAGE));
+  const recommendedBooks = allRecommended.slice((recPage - 1) * BOOKS_PER_PAGE, recPage * BOOKS_PER_PAGE);
+
+  const allLatest = [...books].sort((a, b) => b.tahun - a.tahun);
+  const latestTotalPages = Math.max(1, Math.ceil(allLatest.length / BOOKS_PER_PAGE));
+  const latestBooks = allLatest.slice((latestPage - 1) * BOOKS_PER_PAGE, latestPage * BOOKS_PER_PAGE);
+
+  const allPopular = [...books].sort((a, b) => b.rating - a.rating);
+  const popTotalPages = Math.max(1, Math.ceil(allPopular.length / BOOKS_PER_PAGE));
+  const popularBooks = allPopular.slice((popPage - 1) * BOOKS_PER_PAGE, popPage * BOOKS_PER_PAGE);
 
   const categories = ['Semua', 'Novel', 'Teknologi', 'Sains', 'Sejarah', 'Anak'];
 
@@ -248,6 +261,7 @@ export default function Beranda({
             />
           ))}
         </div>
+        <Pagination currentPage={recPage} totalPages={recTotalPages} onPageChange={setRecPage} />
       </section>
 
       <section data-purpose="latest-books">
@@ -269,6 +283,7 @@ export default function Beranda({
             />
           ))}
         </div>
+        <Pagination currentPage={latestPage} totalPages={latestTotalPages} onPageChange={setLatestPage} />
       </section>
 
       <section data-purpose="most-borrowed-books">
@@ -290,6 +305,7 @@ export default function Beranda({
             />
           ))}
         </div>
+        <Pagination currentPage={popPage} totalPages={popTotalPages} onPageChange={setPopPage} />
       </section>
     </div>
   );
