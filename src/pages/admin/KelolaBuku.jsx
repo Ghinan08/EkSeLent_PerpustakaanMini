@@ -1,12 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, Search, Edit3, Trash2, Eye, BookOpen, AlertCircle } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import Pagination from '../../components/ui/Pagination';
 
 export default function KelolaBuku({ books = [], onDeleteBook }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua Kategori');
   const [selectedStatus, setSelectedStatus] = useState('Semua Status');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 6;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedCategory, selectedStatus]);
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [bookToDelete, setBookToDelete] = useState(null);
@@ -53,6 +60,8 @@ export default function KelolaBuku({ books = [], onDeleteBook }) {
 
     return matchesSearch && matchesCategory && matchesStatus;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredBooks.length / ITEMS_PER_PAGE));
+  const paginatedBooks = filteredBooks.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   function handleDeleteConfirm() {
     if (bookToDelete && onDeleteBook) {
@@ -194,13 +203,13 @@ export default function KelolaBuku({ books = [], onDeleteBook }) {
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredBooks.length > 0 ? (
-                filteredBooks.map((book, idx) => {
+                paginatedBooks.map((book, idx) => {
                   const isOutOfStock = book.stok_tersedia === 0;
 
                   return (
                     <tr key={book.id} className="hover:bg-slate-50/50 transition-colors">
                       <td className="py-4 px-4 text-center font-medium text-slate-400 text-xs">
-                        {idx + 1}
+                        {(currentPage - 1) * ITEMS_PER_PAGE + idx + 1}
                       </td>
                       <td className="py-4 px-4 text-center">
                         <span className="inline-block px-2.5 py-1 bg-slate-100 text-slate-600 rounded text-xs font-semibold">
@@ -289,6 +298,9 @@ export default function KelolaBuku({ books = [], onDeleteBook }) {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-4">
+          <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
         </div>
       </div>
 

@@ -205,7 +205,7 @@ export default function DetailBuku({
             {bookReviews.length > 0 ? (
               <div className="space-y-4">
                 {bookReviews.map((rev) => {
-                  const reviewer = users.find((u) => u.id === rev.user_id);
+                  const reviewer = rev.user || users.find((u) => u.id === rev.user_id);
                   return (
                     <ReviewCard
                       key={rev.id}

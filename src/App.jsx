@@ -1,15 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
-
-import dummyData from './data/dummyData.json';
-
-const {
-  initialUsers,
-  initialBooks,
-  initialLoans,
-  initialReviews,
-  initialEvents
-} = dummyData;
+import apiClient, { clearToken, getToken, setToken } from './api/apiClient';
 
 import UserLayout from './pages/user/UserLayout';
 import Beranda from './pages/user/Beranda';
@@ -35,13 +26,63 @@ import KelolaUser from './pages/admin/KelolaUser';
 export default function App() {
   const navigate = useNavigate();
 
-  const [users, setUsers] = useState(initialUsers);
+  const [users, setUsers] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
-  const [books, setBooks] = useState(initialBooks);
-  const [loans, setLoans] = useState(initialLoans);
-  const [reviews, setReviews] = useState(initialReviews);
-  const [events, setEvents] = useState(initialEvents);
+  const [books, setBooks] = useState([]);
+  const [loans, setLoans] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [events, setEvents] = useState([]);
+
+  async function fetchPublicData() {
+    try {
+      const [booksRes, eventsRes, reviewsRes] = await Promise.all([
+        apiClient.get('/books?limit=100'),
+        apiClient.get('/events?limit=100'),
+        apiClient.get('/reviews'),
+      ]);
+      setBooks(Array.isArray(booksRes) ? booksRes : booksRes?.data || []);
+      setEvents(Array.isArray(eventsRes) ? eventsRes : eventsRes?.data || []);
+      setReviews(Array.isArray(reviewsRes) ? reviewsRes : reviewsRes?.data || []);
+    } catch (err) {
+      console.error('Gagal memuat data publik:', err);
+    }
+  }
+
+  async function fetchProtectedData(user) {
+    if (!user) return;
+    try {
+      const loansRes = await apiClient.get('/loans?limit=100');
+      setLoans(Array.isArray(loansRes) ? loansRes : loansRes?.data || []);
+
+      if (user.role === 'admin') {
+        const usersRes = await apiClient.get('/users?limit=100');
+        setUsers(Array.isArray(usersRes) ? usersRes : usersRes?.data || []);
+      }
+    } catch (err) {
+      console.error('Gagal memuat data pengguna:', err);
+    }
+  }
+
+  useEffect(() => {
+    async function initApp() {
+      await fetchPublicData();
+      const token = getToken();
+      if (token) {
+        try {
+          const profile = await apiClient.get('/auth/profile');
+          setCurrentUser(profile);
+          await fetchProtectedData(profile);
+        } catch {
+          clearToken();
+          setCurrentUser(null);
+        }
+      }
+      setAuthChecked(true);
+    }
+    initApp();
+  }, []);
 
   const activeLoanStatuses = [
     'Menunggu Persetujuan',
@@ -61,36 +102,52 @@ export default function App() {
 
   const activeLoanCount = borrowedBookIds.length;
 
-  function handleLogin(user) {
-    setCurrentUser(user);
+  async function handleLogin(email, password) {
+    const res = await apiClient.post('/auth/login', { email, password });
+    setToken(res.access_token);
+    setCurrentUser(res.user);
+    await Promise.all([fetchPublicData(), fetchProtectedData(res.user)]);
+    return res.user;
   }
 
-  function handleRegister(newUser) {
-    setUsers((prev) => [...prev, newUser]);
-    setCurrentUser(newUser);
+  async function handleRegister(payload) {
+    const res = await apiClient.post('/auth/register', payload);
+    setToken(res.access_token);
+    setCurrentUser(res.user);
+    await Promise.all([fetchPublicData(), fetchProtectedData(res.user)]);
+    return res.user;
   }
 
   function handleLogout() {
+    clearToken();
     setCurrentUser(null);
+    setLoans([]);
+    setUsers([]);
   }
 
-  function handleUpdatePreferences(genres) {
+  async function handleUpdatePreferences(genres) {
     if (!currentUser) return;
-    const updated = { ...currentUser, genres };
-    setCurrentUser(updated);
-    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-  }
-
-  function handleChangeUserRole(userId, newRole) {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
-    );
-    if (currentUser && currentUser.id === userId) {
-      setCurrentUser((prev) => ({ ...prev, role: newRole }));
+    try {
+      const updated = await apiClient.patch('/users/preferences', { genres });
+      setCurrentUser(updated);
+    } catch (err) {
+      alert(err.message || 'Gagal memperbarui preferensi.');
     }
   }
 
-  function handleBorrowBook(book) {
+  async function handleChangeUserRole(userId, newRole) {
+    try {
+      const updated = await apiClient.patch(`/users/${userId}/role`, { role: newRole });
+      setUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+      if (currentUser && currentUser.id === userId) {
+        setCurrentUser((prev) => ({ ...prev, role: updated.role }));
+      }
+    } catch (err) {
+      alert(err.message || 'Gagal mengubah role pengguna.');
+    }
+  }
+
+  async function handleBorrowBook(book) {
     if (!currentUser) {
       alert('Silakan masuk ke akun terlebih dahulu untuk meminjam buku.');
       navigate('/login');
@@ -109,201 +166,223 @@ export default function App() {
       return;
     }
 
-    const today = new Date();
-    const dueDate = new Date();
-    dueDate.setDate(today.getDate() + 7);
-
-    const padZero = (n) => String(n).padStart(2, '0');
-    const formatTanggal = (d) => {
-      const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
-      return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
-    };
-
-    const newLoan = {
-      id: 'PJ-' + (1000 + Math.floor(Math.random() * 9000)),
-      user_id: currentUser.id,
-      book_id: book.id,
-      tgl_pinjam: formatTanggal(today),
-      batas_kembali: formatTanggal(dueDate),
-      tgl_kembali: '',
-      status: 'Menunggu Persetujuan',
-      denda: 0,
-      sudahDiperpanjang: false
-    };
-
-    setBooks((prev) =>
-      prev.map((b) =>
-        b.id === book.id
-          ? {
-              ...b,
-              stok_tersedia: Math.max(0, b.stok_tersedia - 1),
-              status: b.stok_tersedia - 1 <= 0 ? 'Habis' : 'Tersedia'
-            }
-          : b
-      )
-    );
-
-    setLoans((prev) => [newLoan, ...prev]);
-
-    alert(
-      `Permohonan peminjaman "${book.judul}" berhasil diajukan! Silakan datang ke perpustakaan setelah admin menyetujui permohonan Anda.`
-    );
-    navigate('/peminjaman');
-  }
-
-  function handleRequestReturn(loanId) {
-    setLoans((prev) =>
-      prev.map((l) =>
-        l.id === loanId ? { ...l, status: 'Menunggu Pengembalian' } : l
-      )
-    );
-  }
-
-  function handleExtendLoan(loanId) {
-    setLoans((prev) =>
-      prev.map((l) => {
-        if (l.id === loanId) {
-          const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
-          const today = new Date();
-          const extended = new Date();
-          extended.setDate(today.getDate() + 7);
-          const newDueDate = `${extended.getDate()} ${bulan[extended.getMonth()]} ${extended.getFullYear()}`;
-          return { ...l, batas_kembali: newDueDate, sudahDiperpanjang: true };
-        }
-        return l;
-      })
-    );
-  }
-
-  function handleAddReview(newReview) {
-    const reviewWithId = {
-      ...newReview,
-      id: 'R' + Date.now().toString().slice(-4)
-    };
-    setReviews((prev) => [reviewWithId, ...prev]);
-    alert('Terima kasih! Ulasan buku Anda telah berhasil disimpan.');
-  }
-
-  function handleApproveLoan(loanId) {
-    setLoans((prev) =>
-      prev.map((l) => (l.id === loanId ? { ...l, status: 'Sedang Dipinjam' } : l))
-    );
-  }
-
-  function handleRejectLoan(loanId) {
-    const loanToReject = loans.find((l) => l.id === loanId);
-    if (!loanToReject) return;
-
-    setLoans((prev) =>
-      prev.map((l) => (l.id === loanId ? { ...l, status: 'Ditolak' } : l))
-    );
-
-    setBooks((prev) =>
-      prev.map((b) =>
-        b.id === loanToReject.book_id
-          ? {
-              ...b,
-              stok_tersedia: Math.min(b.stok_total, b.stok_tersedia + 1),
-              status: 'Tersedia'
-            }
-          : b
-      )
-    );
-  }
-
-  function handleConfirmReturn(loanId) {
-    const loanToReturn = loans.find((l) => l.id === loanId);
-    if (!loanToReturn) return;
-
-    const today = new Date();
-    const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
-    const returnDateStr = `${today.getDate()} ${bulan[today.getMonth()]} ${today.getFullYear()}`;
-
-    setLoans((prev) =>
-      prev.map((l) =>
-        l.id === loanId
-          ? { ...l, status: 'Selesai', tgl_kembali: returnDateStr }
-          : l
-      )
-    );
-
-    setBooks((prev) =>
-      prev.map((b) =>
-        b.id === loanToReturn.book_id
-          ? {
-              ...b,
-              stok_tersedia: Math.min(b.stok_total, b.stok_tersedia + 1),
-              status: 'Tersedia'
-            }
-          : b
-      )
-    );
-  }
-
-  function handlePayFine(loanId) {
-    setLoans((prev) =>
-      prev.map((l) =>
-        l.id === loanId ? { ...l, denda: 0 } : l
-      )
-    );
-  }
-
-  function handleSaveBook(bookData, isEdit) {
-    if (isEdit) {
-      setBooks((prev) => prev.map((b) => (b.id === bookData.id ? bookData : b)));
-    } else {
-      setBooks((prev) => [bookData, ...prev]);
+    try {
+      const newLoan = await apiClient.post('/loans', { book_id: book.id });
+      setLoans((prev) => [newLoan, ...prev]);
+      setBooks((prev) =>
+        prev.map((b) =>
+          b.id === book.id
+            ? {
+                ...b,
+                stok_tersedia: Math.max(0, b.stok_tersedia - 1),
+                status: b.stok_tersedia - 1 <= 0 ? 'Habis' : 'Tersedia'
+              }
+            : b
+        )
+      );
+      alert(
+        `Permohonan peminjaman "${book.judul}" berhasil diajukan! Silakan datang ke perpustakaan setelah admin menyetujui permohonan Anda.`
+      );
+      navigate('/peminjaman');
+    } catch (err) {
+      alert(err.message || 'Gagal mengajukan peminjaman buku.');
     }
   }
 
-  function handleDeleteBook(bookId) {
-    setBooks((prev) => prev.filter((b) => b.id !== bookId));
-  }
-
-  function handleSaveEvent(eventData, isEdit) {
-    if (isEdit) {
-      setEvents((prev) => prev.map((e) => (e.id === eventData.id ? eventData : e)));
-    } else {
-      setEvents((prev) => [eventData, ...prev]);
+  async function handleRequestReturn(loanId) {
+    try {
+      const updated = await apiClient.patch(`/loans/${loanId}/request-return`);
+      setLoans((prev) =>
+        prev.map((l) => (l.id === loanId ? { ...l, status: updated.status } : l))
+      );
+    } catch (err) {
+      alert(err.message || 'Gagal mengajukan pengembalian buku.');
     }
   }
 
-  function handleDeleteEvent(eventId) {
-    setEvents((prev) => prev.filter((e) => e.id !== eventId));
+  async function handleExtendLoan(loanId) {
+    try {
+      const updated = await apiClient.patch(`/loans/${loanId}/extend`);
+      setLoans((prev) =>
+        prev.map((l) =>
+          l.id === loanId
+            ? {
+                ...l,
+                batas_kembali: updated.batas_kembali,
+                sudahDiperpanjang: updated.sudahDiperpanjang
+              }
+            : l
+        )
+      );
+    } catch (err) {
+      alert(err.message || 'Gagal memperpanjang peminjaman.');
+    }
   }
 
-  function handleRegisterEvent(eventId, userId) {
-    const targetUserId = userId || currentUser?.id;
-    if (!targetUserId) return false;
+  async function handleAddReview(newReview) {
+    try {
+      const created = await apiClient.post('/reviews', {
+        book_id: newReview.book_id,
+        peminjaman_id: newReview.peminjaman_id,
+        rating: newReview.rating,
+        komentar: newReview.komentar,
+      });
+      setReviews((prev) => [created, ...prev]);
+      await fetchPublicData();
+      alert('Terima kasih! Ulasan buku Anda telah berhasil disimpan.');
+    } catch (err) {
+      alert(err.message || 'Gagal menyimpan ulasan.');
+    }
+  }
 
-    let success = false;
-    setEvents((prev) =>
-      prev.map((e) => {
-        if (e.id === eventId) {
-          const currentPeserta = e.peserta || [];
-          if (currentPeserta.includes(targetUserId)) {
-            return e;
-          }
-          if (currentPeserta.length >= e.kuota) {
-            return e;
-          }
-          success = true;
-          const updatedPeserta = [...currentPeserta, targetUserId];
-          return {
-            ...e,
-            peserta: updatedPeserta,
-            terdaftar: updatedPeserta.length
-          };
-        }
-        return e;
-      })
+  async function handleApproveLoan(loanId) {
+    try {
+      const updated = await apiClient.patch(`/loans/${loanId}/approve`);
+      setLoans((prev) =>
+        prev.map((l) => (l.id === loanId ? { ...l, status: updated.status } : l))
+      );
+    } catch (err) {
+      alert(err.message || 'Gagal menyetujui peminjaman.');
+    }
+  }
+
+  async function handleRejectLoan(loanId) {
+    try {
+      const updated = await apiClient.patch(`/loans/${loanId}/reject`);
+      setLoans((prev) =>
+        prev.map((l) => (l.id === loanId ? { ...l, status: updated.status } : l))
+      );
+      await fetchPublicData();
+    } catch (err) {
+      alert(err.message || 'Gagal menolak peminjaman.');
+    }
+  }
+
+  async function handleConfirmReturn(loanId) {
+    try {
+      const updated = await apiClient.patch(`/loans/${loanId}/return`);
+      setLoans((prev) =>
+        prev.map((l) =>
+          l.id === loanId
+            ? { ...l, status: updated.status, tgl_kembali: updated.tgl_kembali }
+            : l
+        )
+      );
+      await fetchPublicData();
+    } catch (err) {
+      alert(err.message || 'Gagal mengonfirmasi pengembalian.');
+    }
+  }
+
+  async function handlePayFine(loanId) {
+    try {
+      await apiClient.patch(`/loans/${loanId}/pay-fine`);
+      setLoans((prev) =>
+        prev.map((l) => (l.id === loanId ? { ...l, denda: 0 } : l))
+      );
+    } catch (err) {
+      alert(err.message || 'Gagal melunasi denda.');
+    }
+  }
+
+  async function handleSaveBook(bookData, isEdit) {
+    try {
+      const payload = {
+        kode: bookData.kode,
+        judul: bookData.judul,
+        penulis: bookData.penulis,
+        tahun: Number(bookData.tahun),
+        kategori: bookData.kategori,
+        rak: bookData.rak,
+        stok_total: Number(bookData.stok_total),
+        stok_tersedia: Number(bookData.stok_tersedia),
+        cover_color: bookData.cover_color,
+        halaman: Number(bookData.halaman),
+        bahasa: bookData.bahasa,
+        rating: Number(bookData.rating || 0),
+        status: bookData.status,
+        sinopsis: bookData.sinopsis,
+      };
+      if (isEdit) {
+        const updated = await apiClient.patch(`/books/${bookData.id}`, payload);
+        setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      } else {
+        const created = await apiClient.post('/books', payload);
+        setBooks((prev) => [created, ...prev]);
+      }
+    } catch (err) {
+      alert(err.message || 'Gagal menyimpan data buku.');
+    }
+  }
+
+  async function handleDeleteBook(bookId) {
+    try {
+      await apiClient.delete(`/books/${bookId}`);
+      setBooks((prev) => prev.filter((b) => b.id !== bookId));
+    } catch (err) {
+      alert(err.message || 'Gagal menghapus buku.');
+    }
+  }
+
+  async function handleSaveEvent(eventData, isEdit) {
+    try {
+      const payload = {
+        kode: eventData.kode,
+        judul: eventData.judul,
+        pembicara: eventData.pembicara,
+        tanggal: eventData.tanggal,
+        waktu: eventData.waktu,
+        lokasi: eventData.lokasi,
+        kategori: eventData.kategori,
+        kuota: Number(eventData.kuota),
+        status: eventData.status,
+        deskripsi: eventData.deskripsi,
+        deskripsiSingkat: eventData.deskripsiSingkat,
+        cover_color: eventData.cover_color,
+      };
+      if (isEdit) {
+        const updated = await apiClient.patch(`/events/${eventData.id}`, payload);
+        setEvents((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+      } else {
+        const created = await apiClient.post('/events', payload);
+        setEvents((prev) => [created, ...prev]);
+      }
+    } catch (err) {
+      alert(err.message || 'Gagal menyimpan event.');
+    }
+  }
+
+  async function handleDeleteEvent(eventId) {
+    try {
+      await apiClient.delete(`/events/${eventId}`);
+      setEvents((prev) => prev.filter((e) => e.id !== eventId));
+    } catch (err) {
+      alert(err.message || 'Gagal menghapus event.');
+    }
+  }
+
+  async function handleRegisterEvent(eventId) {
+    if (!currentUser) return false;
+    try {
+      const updated = await apiClient.post(`/events/${eventId}/register`, {});
+      setEvents((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+      return true;
+    } catch (err) {
+      alert(err.message || 'Gagal mendaftar event.');
+      return false;
+    }
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f8faf9] text-slate-600 text-sm font-medium">
+        Memuat aplikasi Perpustakaan Mini...
+      </div>
     );
-    return success;
   }
 
   const isAuth = Boolean(currentUser);
   const isAdmin = currentUser?.role === 'admin';
-  const isUser = currentUser?.role === 'user';
 
   return (
     <Routes>
@@ -313,7 +392,7 @@ export default function App() {
           isAuth ? (
             <Navigate to={isAdmin ? '/admin/dashboard' : '/'} replace />
           ) : (
-            <Login users={users} onLogin={handleLogin} />
+            <Login onLogin={handleLogin} />
           )
         }
       />
@@ -323,7 +402,7 @@ export default function App() {
           isAuth ? (
             <Navigate to={isAdmin ? '/admin/dashboard' : '/'} replace />
           ) : (
-            <Register users={users} onRegister={handleRegister} />
+            <Register onRegister={handleRegister} />
           )
         }
       />

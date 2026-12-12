@@ -1,9 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar, Clock, MapPin, Users, User, CheckCircle, Ticket } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import Pagination from '../../components/ui/Pagination';
 
 export default function Event({ events = [], onRegisterEvent, currentUser }) {
   const [selectedCategory, setSelectedCategory] = useState('Semua');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 4;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedCategory]);
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [registeredSuccess, setRegisteredSuccess] = useState(false);
@@ -17,6 +24,8 @@ export default function Event({ events = [], onRegisterEvent, currentUser }) {
     if (selectedCategory === 'Semua') return true;
     return ev.kategori === selectedCategory;
   });
+  const totalPages = Math.max(1, Math.ceil(filteredOtherEvents.length / ITEMS_PER_PAGE));
+  const paginatedEvents = filteredOtherEvents.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   function handleOpenRegister(eventItem) {
     if (!currentUser) {
@@ -160,7 +169,7 @@ export default function Event({ events = [], onRegisterEvent, currentUser }) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredOtherEvents.map((ev) => {
+          {paginatedEvents.map((ev) => {
             const isRegistered = Boolean(currentUser && ev.peserta?.includes(currentUser.id));
             const isFull = Boolean((ev.peserta?.length || ev.terdaftar || 0) >= ev.kuota);
 
@@ -237,6 +246,7 @@ export default function Event({ events = [], onRegisterEvent, currentUser }) {
             );
           })}
         </div>
+        <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
       </section>
 
       <Modal

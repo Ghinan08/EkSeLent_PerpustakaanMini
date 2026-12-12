@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpen, Clock, AlertTriangle, CheckCircle, RotateCcw } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import Pagination from '../../components/ui/Pagination';
 
 export default function Peminjaman({
   currentUser,
@@ -12,12 +13,16 @@ export default function Peminjaman({
 }) {
   const [confirmReturnModal, setConfirmReturnModal] = useState({ open: false, loan: null });
   const [returnSuccessModal, setReturnSuccessModal] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 4;
 
   const userActiveLoans = loans.filter(
     (l) =>
       l.user_id === currentUser?.id &&
       ['Menunggu Persetujuan', 'Sedang Dipinjam', 'Terlambat', 'Menunggu Pengembalian'].includes(l.status)
   );
+  const totalPages = Math.max(1, Math.ceil(userActiveLoans.length / ITEMS_PER_PAGE));
+  const paginatedLoans = userActiveLoans.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   function handleReturnClick(loan) {
     setConfirmReturnModal({ open: true, loan });
@@ -93,7 +98,7 @@ export default function Peminjaman({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {userActiveLoans.map((loan) => {
+                {paginatedLoans.map((loan) => {
                   const book = books.find((b) => b.id === loan.book_id) || {};
                   const isPending = loan.status === 'Menunggu Persetujuan';
                   const isActive = loan.status === 'Sedang Dipinjam';
@@ -197,6 +202,9 @@ export default function Peminjaman({
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="px-6 pb-4">
+            <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
           </div>
         </section>
       ) : (
