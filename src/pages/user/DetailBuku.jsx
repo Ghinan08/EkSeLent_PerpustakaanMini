@@ -2,6 +2,7 @@ import React from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Star, ArrowLeft, BookOpen, AlertCircle, CheckCircle, ShieldAlert } from 'lucide-react';
 import ReviewCard from '../../components/book/ReviewCard';
+import BookCoverImage from '../../components/book/BookCoverImage';
 
 export default function DetailBuku({
   books = [],
@@ -35,7 +36,7 @@ export default function DetailBuku({
         bookReviews.reduce((acc, curr) => acc + Number(curr.rating), 0) /
         bookReviews.length
       ).toFixed(1)
-      : (book.rating || 4.8).toFixed(1);
+      : Number(book.rating || 0).toFixed(1);
 
   const isCurrentlyBorrowedByUser = borrowedBookIds.some((bid) => String(bid) === String(book.id));
   const isOutOfStock = Number(book.stok_tersedia) <= 0 || book.status === 'Habis';
@@ -56,22 +57,12 @@ export default function DetailBuku({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <section className="lg:col-span-4 flex flex-col gap-6" data-purpose="left-column">
-          <div
-            className={`w-full aspect-[1/1.48] ${book.cover_color || 'bg-[#0E3D32]'
-              } rounded-2xl relative p-8 flex flex-col justify-end shadow-md overflow-hidden text-white border border-black/10`}
-          >
-            <div className="absolute left-6 top-0 bottom-0 w-[1.5px] bg-white/20 shadow-[1px_0_0_rgba(255,255,255,0.07)]" />
-            <div className="relative z-10 pl-6">
-              <span className="text-xs uppercase tracking-wider text-emerald-200 font-semibold block mb-2">
-                {book.kategori}
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight mb-2 text-white">
-                {book.judul}
-              </h1>
-              <p className="text-emerald-100/80 text-sm font-medium tracking-wide">
-                {book.penulis}
-              </p>
-            </div>
+          <div className="w-full aspect-[1/1.48] rounded-2xl shadow-md overflow-hidden border border-black/10">
+            <BookCoverImage
+              book={book}
+              className="w-full h-full"
+              showTextFallback
+            />
           </div>
 
           <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)]" data-purpose="action-card">

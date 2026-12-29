@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Clock, AlertTriangle, CheckCircle, RotateCcw } from 'lucide-react';
+import { BookOpen, Clock, AlertTriangle, CheckCircle, RotateCcw, Star } from 'lucide-react';
+import BookCoverImage from '../../components/book/BookCoverImage';
 import Modal from '../../components/ui/Modal';
 import Pagination from '../../components/ui/Pagination';
 
@@ -99,7 +100,7 @@ export default function Peminjaman({
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {paginatedLoans.map((loan) => {
-                  const book = books.find((b) => b.id === loan.book_id) || {};
+                  const book = books.find((b) => b.id === loan.book_id) || loan.book || {};
                   const isPending = loan.status === 'Menunggu Persetujuan';
                   const isActive = loan.status === 'Sedang Dipinjam';
                   const isOverdue = loan.status === 'Terlambat';
@@ -110,20 +111,25 @@ export default function Peminjaman({
                     <tr key={loan.id} className="hover:bg-gray-50/60 transition-colors">
                       <td className="py-5 px-6">
                         <div className="flex items-center gap-4">
-                          <div
-                            className={`w-11 h-14 ${book.cover_color || 'bg-[#1d4d3d]'
-                              } rounded-md shadow-xs shrink-0 flex items-center justify-center border border-black/5`}
-                          >
-                            <BookOpen className="w-5 h-5 text-white/80" />
-                          </div>
+                          <BookCoverImage
+                            book={book}
+                            className="w-11 h-14 rounded-md shadow-xs shrink-0"
+                            iconClassName="w-5 h-5 text-white/80"
+                          />
                           <div>
                             <h3 className="font-bold text-gray-900 text-sm leading-tight">
                               {book.judul || 'Buku Perpustakaan'}
                             </h3>
                             <p className="text-xs text-gray-400 mt-0.5">{book.penulis}</p>
-                            <p className="text-[11px] font-mono text-slate-400 mt-1">
-                              ID: {loan.id}
-                            </p>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-[11px] font-mono text-slate-400">
+                                ID: {loan.id}
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-700">
+                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                {Number(book.rating || 0).toFixed(1)}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </td>

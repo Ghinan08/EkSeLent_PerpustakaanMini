@@ -7,6 +7,7 @@ import BookChatWidget from '../../components/ai/BookChatWidget';
 export default function UserLayout({
   currentUser,
   onLogout,
+  onUpdateProfile,
   activeLoanCount
 }) {
   return (
@@ -14,6 +15,7 @@ export default function UserLayout({
       <Navbar
         currentUser={currentUser}
         onLogout={onLogout}
+        onUpdateProfile={onUpdateProfile}
         activeLoanCount={activeLoanCount}
       />
       <main className="flex-grow w-full">

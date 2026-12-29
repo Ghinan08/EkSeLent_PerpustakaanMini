@@ -135,6 +135,13 @@ export default function App() {
     }
   }
 
+  async function handleUpdateProfile(payload) {
+    const updated = await apiClient.patch('/users/profile', payload);
+    setCurrentUser(updated);
+    setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+    return updated;
+  }
+
   async function handleChangeUserRole(userId, newRole) {
     try {
       const updated = await apiClient.patch(`/users/${userId}/role`, { role: newRole });
@@ -285,33 +292,54 @@ export default function App() {
     }
   }
 
-  async function handleSaveBook(bookData, isEdit) {
+  async function handleSaveBook(bookData, isEdit, coverOptions = {}) {
     try {
-      const payload = {
-        kode: bookData.kode,
-        judul: bookData.judul,
-        penulis: bookData.penulis,
-        tahun: Number(bookData.tahun),
-        kategori: bookData.kategori,
-        rak: bookData.rak,
-        stok_total: Number(bookData.stok_total),
-        stok_tersedia: Number(bookData.stok_tersedia),
-        cover_color: bookData.cover_color,
-        halaman: Number(bookData.halaman),
-        bahasa: bookData.bahasa,
-        rating: Number(bookData.rating || 0),
-        status: bookData.status,
-        sinopsis: bookData.sinopsis,
-      };
+      const formData = new FormData();
+      formData.append('kode', String(bookData.kode ?? '').trim());
+      formData.append('judul', String(bookData.judul ?? '').trim());
+      formData.append('penulis', String(bookData.penulis ?? '').trim());
+      formData.append('tahun', String(Number(bookData.tahun)));
+      formData.append('kategori', String(bookData.kategori ?? '').trim());
+      formData.append('rak', String(bookData.rak ?? '').trim());
+      formData.append('stok_total', String(Number(bookData.stok_total)));
+      formData.append('stok_tersedia', String(Number(bookData.stok_tersedia)));
+      formData.append('cover_color', String(bookData.cover_color || 'bg-[#135C4C]'));
+      formData.append('halaman', String(Number(bookData.halaman || 300)));
+      formData.append('bahasa', String(bookData.bahasa || 'Indonesia'));
+      formData.append('rating', String(Number(bookData.rating || 0)));
+      formData.append('status', String(bookData.status || 'Tersedia'));
+      formData.append('sinopsis', String(bookData.sinopsis ?? '').trim());
+
+      if (coverOptions.coverFile) {
+        formData.append('cover', coverOptions.coverFile);
+      } else if (isEdit && coverOptions.removeCover) {
+        formData.append('remove_cover', 'true');
+      }
+
       if (isEdit) {
-        const updated = await apiClient.patch(`/books/${bookData.id}`, payload);
+        const updated = await apiClient.patch(`/books/${bookData.id}`, formData);
         setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
       } else {
-        const created = await apiClient.post('/books', payload);
+        const created = await apiClient.post('/books', formData);
         setBooks((prev) => [created, ...prev]);
       }
+      return true;
     } catch (err) {
       alert(err.message || 'Gagal menyimpan data buku.');
+      return false;
+    }
+  }
+
+  async function handleUploadBookCover(bookId, file) {
+    try {
+      const formData = new FormData();
+      formData.append('cover', file);
+      const updated = await apiClient.post(`/books/${bookId}/cover`, formData);
+      setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      return true;
+    } catch (err) {
+      alert(err.message || 'Gagal mengunggah foto sampul buku.');
+      return false;
     }
   }
 
@@ -433,6 +461,7 @@ export default function App() {
             <UserLayout
               currentUser={currentUser}
               onLogout={handleLogout}
+              onUpdateProfile={handleUpdateProfile}
               activeLoanCount={activeLoanCount}
             />
           )
@@ -531,6 +560,7 @@ export default function App() {
             <AdminLayout
               currentUser={currentUser}
               onLogout={handleLogout}
+              onUpdateProfile={handleUpdateProfile}
             />
           )
         }
@@ -553,6 +583,7 @@ export default function App() {
             <KelolaBuku
               books={books}
               onDeleteBook={handleDeleteBook}
+              onUploadCover={handleUploadBookCover}
             />
           }
         />

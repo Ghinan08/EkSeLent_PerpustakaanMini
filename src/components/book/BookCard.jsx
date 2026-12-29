@@ -1,5 +1,6 @@
 import React from 'react';
-import { BookOpen } from 'lucide-react';
+import { Star } from 'lucide-react';
+import BookCoverImage from './BookCoverImage';
 
 export default function BookCard({
   book,
@@ -8,7 +9,6 @@ export default function BookCard({
   onViewDetail
 }) {
   const isOutOfStock = book.stok_tersedia <= 0 || book.status === 'Habis';
-  
   const isBorrowDisabled = isOutOfStock || isBorrowed;
   let disabledReason = '';
   if (isBorrowed) {
@@ -17,34 +17,41 @@ export default function BookCard({
     disabledReason = 'Stok Buku Sedang Habis';
   }
 
-  const coverBg = book.cover_color || 'bg-[#165B4C]';
+  const ratingValue = Number(book.rating || 0);
+  const reviewCount = Number(book.review_count ?? 0);
 
   return (
     <article className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition-shadow h-full">
       <div>
         <div
           onClick={() => onViewDetail && onViewDetail(book.id)}
-          className={`w-full aspect-[3/4] ${coverBg} rounded-xl mb-4 relative p-4 flex flex-col justify-between text-white cursor-pointer shadow-sm overflow-hidden group`}
+          className="w-full aspect-[3/4] rounded-xl mb-4 relative cursor-pointer shadow-sm overflow-hidden group"
         >
-          <div className="absolute left-3 top-0 bottom-0 w-[2px] bg-white/20" />
-          <div className="pl-2">
-            <span className="text-[10px] uppercase tracking-wider text-white/70 font-semibold block">
-              {book.kategori}
-            </span>
-          </div>
-          <div className="pl-2 relative z-10">
-            <h4 className="font-bold text-base leading-snug line-clamp-2 text-white">
-              {book.judul}
-            </h4>
-            <p className="text-xs text-white/80 font-medium mt-1 line-clamp-1">
-              {book.penulis}
-            </p>
+          <BookCoverImage
+            book={book}
+            className="w-full h-full transition-transform duration-300 group-hover:scale-105"
+            showTextFallback
+          />
+
+          <div className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-900/80 backdrop-blur-xs text-white text-[11px] font-bold shadow-sm">
+            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+            <span>{ratingValue > 0 ? ratingValue.toFixed(1) : 'Baru'}</span>
+            {reviewCount > 0 && (
+              <span className="text-white/75 font-medium">({reviewCount})</span>
+            )}
           </div>
         </div>
 
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-          {book.kategori}
-        </span>
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
+            {book.kategori}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-full shrink-0">
+            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+            <span>{ratingValue.toFixed(1)}</span>
+            <span className="text-amber-600/80 font-medium">({reviewCount})</span>
+          </span>
+        </div>
 
         <h3
           onClick={() => onViewDetail && onViewDetail(book.id)}

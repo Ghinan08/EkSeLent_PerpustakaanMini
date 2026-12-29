@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Star, CheckCircle, AlertTriangle, Send, BookOpen } from 'lucide-react';
 import Modal from '../../components/ui/Modal';
+import BookCoverImage from '../../components/book/BookCoverImage';
 import Pagination from '../../components/ui/Pagination';
 
 export default function Riwayat({
@@ -150,7 +151,7 @@ export default function Riwayat({
             <tbody className="divide-y divide-slate-50 text-sm">
               {filteredLoans.length > 0 ? (
                 paginatedLoans.map((loan) => {
-                  const book = books.find((b) => b.id === loan.book_id) || {};
+                  const book = books.find((b) => b.id === loan.book_id) || loan.book || {};
                   const existingReview = reviews.find(
                     (r) => r.book_id === loan.book_id && r.user_id === currentUser?.id
                   );
@@ -164,16 +165,29 @@ export default function Riwayat({
                       </td>
 
                       <td className="py-6 px-6 align-middle">
-                        <div>
-                          <h4 className="font-bold text-slate-800 text-[14px] leading-snug">
-                            {book.judul || 'Buku Perpustakaan'}
-                          </h4>
-                          <p className="text-xs text-slate-400 mt-0.5 font-medium">
-                            {book.penulis}
-                          </p>
-                          <span className="inline-block mt-2 px-2.5 py-0.5 rounded bg-emerald-50 text-[#144e43] text-[10px] font-semibold tracking-wide">
-                            {book.kategori}
-                          </span>
+                        <div className="flex items-center gap-3">
+                          <BookCoverImage
+                            book={book}
+                            className="w-10 h-14 rounded-md shrink-0 shadow-2xs"
+                            iconClassName="w-4 h-4 text-white/80"
+                          />
+                          <div>
+                            <h4 className="font-bold text-slate-800 text-[14px] leading-snug">
+                              {book.judul || 'Buku Perpustakaan'}
+                            </h4>
+                            <p className="text-xs text-slate-400 mt-0.5 font-medium">
+                              {book.penulis}
+                            </p>
+                            <div className="flex items-center gap-2 mt-1.5">
+                              <span className="inline-block px-2 py-0.5 rounded bg-emerald-50 text-[#144e43] text-[10px] font-semibold tracking-wide">
+                                {book.kategori}
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-700">
+                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                {Number(book.rating || 0).toFixed(1)}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </td>
 
