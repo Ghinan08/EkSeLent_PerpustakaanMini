@@ -19,10 +19,34 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+export function getServerOrigin() {
+  return API_BASE_URL.replace(/\/api\/?$/, '');
+}
+
+export function resolveBookCoverUrl(book) {
+  if (!book) return null;
+  const raw = book.cover_url;
+  if (!raw || typeof raw !== 'string') return null;
+
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+
+  const origin = getServerOrigin();
+  if (trimmed.startsWith('/')) {
+    return `${origin}${trimmed}`;
+  }
+  return `${origin}/${trimmed}`;
+}
+
 async function request(endpoint, options = {}) {
   const token = getToken();
+  const isFormData = options.body instanceof FormData;
   const headers = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers || {}),
   };
 
@@ -52,11 +76,19 @@ async function request(endpoint, options = {}) {
 export const apiClient = {
   get: (endpoint) => request(endpoint, { method: 'GET' }),
   post: (endpoint, body) =>
-    request(endpoint, { method: 'POST', body: JSON.stringify(body) }),
+    request(endpoint, {
+      method: 'POST',
+      body: body instanceof FormData ? body : JSON.stringify(body),
+    }),
   patch: (endpoint, body) =>
     request(endpoint, {
       method: 'PATCH',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body:
+        body === undefined
+          ? undefined
+          : body instanceof FormData
+            ? body
+            : JSON.stringify(body),
     }),
   delete: (endpoint) => request(endpoint, { method: 'DELETE' }),
 };

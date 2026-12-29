@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Save, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Save, AlertCircle, Upload, Trash2, Image as ImageIcon } from 'lucide-react';
 import dummyData from '../../data/dummyData.json';
+import { resolveBookCoverUrl } from '../../api/apiClient';
 
 const { bookCategories } = dummyData;
-
 const categoryOptions = bookCategories.filter((c) => c !== 'Semua Kategori');
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2 MB
 
 export default function FormBuku({ books = [], onSaveBook }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const isEditMode = Boolean(id);
+  const fileInputRef = useRef(null);
 
   const defaultForm = {
     kode: '',
@@ -24,18 +27,23 @@ export default function FormBuku({ books = [], onSaveBook }) {
     stok_tersedia: 4,
     cover_color: 'bg-[#135C4C]',
     halaman: 300,
-    rating: 4.5,
-    sinopsis: ''
+    rating: 0,
+    sinopsis: '',
+    cover_key: null,
+    cover_url: null,
   };
 
   const [formData, setFormData] = useState(defaultForm);
+  const [coverFile, setCoverFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [removeCover, setRemoveCover] = useState(false);
+  const [coverError, setCoverError] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (isEditMode) {
-      const existing = books.find(
-        (b) => String(b.id) === String(id)
-      );
+      const existing = books.find((b) => String(b.id) === String(id));
       if (existing) {
         setFormData({
           ...defaultForm,
@@ -43,27 +51,78 @@ export default function FormBuku({ books = [], onSaveBook }) {
           stok_total: Number(existing.stok_total),
           stok_tersedia: Number(existing.stok_tersedia),
           tahun: Number(existing.tahun),
-          halaman: Number(existing.halaman || 300)
+          halaman: Number(existing.halaman || 300),
         });
-      } else {
+        setRemoveCover(false);
+      } else if (books.length > 0) {
         setError('Buku yang ingin diedit tidak ditemukan.');
       }
     } else {
       const nextNum = String(books.length + 1).padStart(2, '0');
       setFormData((prev) => ({ ...prev, kode: `BK-${nextNum}` }));
     }
-  }, [id, isEditMode]);
+  }, [id, isEditMode, books]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   function handleChange(e) {
     const { name, value } = e.target;
     const numericFields = ['tahun', 'stok_total', 'stok_tersedia', 'halaman', 'rating'];
     setFormData((prev) => ({
       ...prev,
-      [name]: numericFields.includes(name) ? Number(value) : value
+      [name]: numericFields.includes(name) ? Number(value) : value,
     }));
   }
 
-  function handleSubmit(e) {
+  function handleFileChange(e) {
+    setCoverError('');
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_MIME_TYPES.includes(file.type)) {
+      setCoverError('Format foto harus berupa JPEG, PNG, atau WebP.');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setCoverError('Ukuran file foto sampul maksimal 2 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    setCoverFile(file);
+    setPreviewUrl(objectUrl);
+    setRemoveCover(false);
+  }
+
+  function handleRemoveCover() {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
+    setCoverFile(null);
+    setPreviewUrl(null);
+    setCoverError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    if (isEditMode) {
+      setRemoveCover(true);
+    }
+  }
+
+  async function handleSubmit(e) {
     e.preventDefault();
     setError('');
 
@@ -78,17 +137,30 @@ export default function FormBuku({ books = [], onSaveBook }) {
 
     const savedBook = {
       ...formData,
-      id: isEditMode
-        ? (isNaN(Number(id)) ? id : Number(id))   
-        : books.length + 1,
-      status: formData.stok_tersedia > 0 ? 'Tersedia' : 'Habis'
+      id: isEditMode ? (isNaN(Number(id)) ? id : Number(id)) : undefined,
+      status: formData.stok_tersedia > 0 ? 'Tersedia' : 'Habis',
     };
 
     if (onSaveBook) {
-      onSaveBook(savedBook, isEditMode);
+      setSubmitting(true);
+      try {
+        const ok = await onSaveBook(savedBook, isEditMode, {
+          coverFile,
+          removeCover,
+        });
+        if (ok !== false) {
+          navigate('/admin/buku');
+        }
+      } finally {
+        setSubmitting(false);
+      }
     }
-    navigate('/admin/buku');
   }
+
+  const existingServerCoverUrl = !removeCover
+    ? resolveBookCoverUrl(formData)
+    : null;
+  const activePreviewUrl = previewUrl || existingServerCoverUrl;
 
   const coverOptions = [
     { label: 'Forest Green', value: 'bg-[#135C4C]' },
@@ -96,7 +168,7 @@ export default function FormBuku({ books = [], onSaveBook }) {
     { label: 'Slate Gray', value: 'bg-[#354256]' },
     { label: 'Warm Brown', value: 'bg-[#983818]' },
     { label: 'Dark Navy', value: 'bg-[#495468]' },
-    { label: 'Deep Sea', value: 'bg-[#146654]' }
+    { label: 'Deep Sea', value: 'bg-[#146654]' },
   ];
 
   return (
@@ -117,8 +189,8 @@ export default function FormBuku({ books = [], onSaveBook }) {
         </h1>
         <p className="text-xs text-slate-500 mt-1">
           {isEditMode
-            ? 'Perbarui informasi buku yang sudah tersimpan.'
-            : 'Masukkan informasi detail buku untuk dimasukkan ke dalam basis data perpustakaan.'}
+            ? 'Perbarui informasi dan foto sampul buku yang sudah tersimpan.'
+            : 'Masukkan informasi detail dan foto sampul buku untuk dimasukkan ke dalam basis data perpustakaan.'}
         </p>
       </div>
 
@@ -130,8 +202,113 @@ export default function FormBuku({ books = [], onSaveBook }) {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {/* Foto Sampul Buku */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-slate-800">Foto Sampul Buku</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                JPG, PNG, atau WebP • Maks. 2 MB (ideal 150–500 KB agar loading cepat &amp; hemat kuota).
+              </p>
+            </div>
+            {!activePreviewUrl && (
+              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                Disarankan unggah sampul
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start gap-5">
+            <div
+              className={`w-28 aspect-[3/4] ${formData.cover_color || 'bg-[#135C4C]'} rounded-xl overflow-hidden border border-slate-200 shrink-0 flex items-center justify-center text-white relative shadow-xs`}
+            >
+              {activePreviewUrl ? (
+                <img
+                  src={activePreviewUrl}
+                  alt="Preview Sampul Buku"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center p-2 text-white/80">
+                  <ImageIcon className="w-6 h-6 mb-1" />
+                  <span className="text-[10px] font-medium leading-tight">
+                    Belum ada foto
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 w-full space-y-3">
+              <label
+                htmlFor="cover-upload"
+                className="flex flex-col items-center justify-center w-full border-2 border-dashed border-slate-300 hover:border-[#1c5544] rounded-xl p-5 bg-slate-50/70 hover:bg-emerald-50/30 cursor-pointer transition-colors"
+              >
+                <Upload className="w-6 h-6 text-[#1c5544] mb-1.5" />
+                <span className="text-xs font-semibold text-slate-700">
+                  {activePreviewUrl ? 'Klik untuk ganti foto sampul' : 'Klik untuk pilih foto sampul'}
+                </span>
+                <span className="text-[11px] text-slate-400 mt-0.5">
+                  {coverFile ? coverFile.name : 'JPEG, PNG, atau WebP • Maks 2 MB'}
+                </span>
+                <input
+                  ref={fileInputRef}
+                  id="cover-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
+
+              {coverError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-700 text-xs font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{coverError}</span>
+                </div>
+              )}
+
+              {activePreviewUrl && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Ganti Foto</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRemoveCover}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus Foto</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-5">
           <h2 className="text-sm font-bold text-slate-800">Informasi Utama</h2>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="kode">
+              Kode Buku <span className="text-rose-500">*</span>
+            </label>
+            <input
+              id="kode"
+              name="kode"
+              type="text"
+              required
+              value={formData.kode}
+              onChange={handleChange}
+              placeholder="Contoh: SN-01"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-[#1c5544] focus:ring-1 focus:ring-[#1c5544] focus:bg-white outline-none transition"
+            />
+          </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="judul">
@@ -259,7 +436,7 @@ export default function FormBuku({ books = [], onSaveBook }) {
             <div className="pt-4 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5" htmlFor="cover_color">
-                  Warna Sampul
+                  Warna Sampul Cadangan
                 </label>
                 <select
                   id="cover_color"
@@ -313,6 +490,7 @@ export default function FormBuku({ books = [], onSaveBook }) {
             id="sinopsis"
             name="sinopsis"
             rows={5}
+            required
             value={formData.sinopsis}
             onChange={handleChange}
             placeholder="Tuliskan ringkasan sinopsis singkat buku ini..."
@@ -329,10 +507,17 @@ export default function FormBuku({ books = [], onSaveBook }) {
           </Link>
           <button
             type="submit"
-            className="flex-1 py-3 bg-[#1c5544] hover:bg-[#154336] text-white text-sm font-semibold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors"
+            disabled={submitting}
+            className="flex-1 py-3 bg-[#1c5544] hover:bg-[#154336] disabled:opacity-60 text-white text-sm font-semibold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-colors"
           >
             <Save className="w-4 h-4" />
-            <span>{isEditMode ? 'Simpan Perubahan' : 'Simpan Buku'}</span>
+            <span>
+              {submitting
+                ? 'Menyimpan...'
+                : isEditMode
+                  ? 'Simpan Perubahan'
+                  : 'Simpan Buku'}
+            </span>
           </button>
         </div>
       </form>

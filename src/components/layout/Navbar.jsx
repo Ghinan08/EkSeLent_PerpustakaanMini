@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router-dom';
-import { BookOpen, LogOut, ChevronDown, Settings } from 'lucide-react';
+import { BookOpen, LogOut, ChevronDown, Settings, UserCog } from 'lucide-react';
+import EditProfileModal from '../ui/EditProfileModal';
 
 export default function Navbar({
   currentUser,
   onLogout,
+  onUpdateProfile,
   activeLoanCount = 0
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const navigate = useNavigate();
 
   const navLinks = [
@@ -96,6 +99,18 @@ export default function Navbar({
                       <p className="text-[11px] text-slate-500 truncate">{currentUser.email}</p>
                     </div>
 
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        setEditProfileOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <UserCog className="w-4 h-4 text-slate-500" />
+                      <span>Edit Profil</span>
+                    </button>
+
                     <Link
                       to="/preferensi"
                       onClick={() => setDropdownOpen(false)}
@@ -139,6 +154,12 @@ export default function Navbar({
           )}
         </div>
       </div>
+      <EditProfileModal
+        isOpen={editProfileOpen}
+        onClose={() => setEditProfileOpen(false)}
+        currentUser={currentUser}
+        onSaveProfile={onUpdateProfile}
+      />
     </header>
   );
 }
